@@ -103,6 +103,10 @@ public class AssignmentManagementService {
     public AssignmentDtos.SubmissionResponse submit(String username, AssignmentDtos.SubmitRequest request) {
         Student student = studentRepository.findByUserUsername(username)
                 .orElseThrow(() -> notFound("Student record not found"));
+        if (!student.isActive()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Archived student accounts cannot submit assignments");
+        }
         Assignment assignment = assignmentRepository.findById(request.assignmentId())
                 .orElseThrow(() -> notFound("Assignment not found"));
         if (assignment.getAcademicClass() == null ||

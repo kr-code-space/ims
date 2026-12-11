@@ -1,5 +1,7 @@
 package com.ims.student;
 
+import java.util.List;
+
 public record StudentResponse(
         Long id,
         String studentNumber,
@@ -9,9 +11,18 @@ public record StudentResponse(
         String year,
         String className,
         boolean active,
-        String accountUsername
+        String accountUsername,
+        String accountEmail,
+        boolean accountEnabled,
+        boolean canDelete,
+        List<String> deletionBlockers
 ) {
     public static StudentResponse from(Student student) {
+        return from(student, false, List.of());
+    }
+
+    public static StudentResponse from(Student student, boolean canDelete, List<String> deletionBlockers) {
+        var user = student.getUser();
         return new StudentResponse(
                 student.getId(),
                 student.getStudentNumber(),
@@ -21,7 +32,11 @@ public record StudentResponse(
                 student.getYear(),
                 student.getClassName(),
                 student.isActive(),
-                student.getUser() == null ? null : student.getUser().getUsername()
+                user == null ? null : user.getUsername(),
+                user == null ? null : user.getEmail(),
+                user != null && user.isEnabled(),
+                canDelete,
+                deletionBlockers == null ? List.of() : List.copyOf(deletionBlockers)
         );
     }
 }

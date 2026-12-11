@@ -3,12 +3,11 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { RoleRoute } from './auth/RoleRoute';
-import { useAuth } from './auth/useAuth';
-import { ROLE_DASHBOARDS } from './auth/navigation';
 import { ToastProvider } from './components/ToastProvider';
 import { AppLayout } from './components/AppLayout';
 
 // Pages
+import { HomePage } from './pages/home/HomePage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
@@ -38,15 +37,6 @@ import StudentForum from './features/student/StudentForum';
 // Librarian Features
 import LibrarianLibrary from './features/librarian/LibrarianLibrary';
 
-function RootRedirect() {
-  const { isAuthenticated, user, loading } = useAuth();
-  if (loading) return null;
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
-  const role = (user?.role || 'ADMIN').toUpperCase();
-  const dashboardPath = ROLE_DASHBOARDS[role] || '/admin/dashboard';
-  return <Navigate to={dashboardPath} replace />;
-}
-
 export default function App() {
   return (
     <AuthProvider>
@@ -54,7 +44,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             {/* Public Entry Points */}
-            <Route path="/" element={<RootRedirect />} />
+            <Route path="/" element={<HomePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/forbidden" element={<ForbiddenPage />} />
 

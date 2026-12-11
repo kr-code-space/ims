@@ -47,8 +47,8 @@ export default function AcademicManagement({ apiClient: propClient }) {
     try {
       const [academicRes, studentRes, facultyRes] = await Promise.all([
         apiClient.get('/admin/academic'),
-        apiClient.get('/admin/students'),
-        apiClient.get('/admin/faculty'),
+        apiClient.get('/admin/students', { params: { active: true } }),
+        apiClient.get('/admin/faculty', { params: { active: true } }),
       ]);
       setData(academicRes.data || { departments: [], terms: [], classes: [], subjects: [], enrolments: [], offerings: [] });
       setStudents(studentRes.data || []);

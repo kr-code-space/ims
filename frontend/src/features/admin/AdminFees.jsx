@@ -43,7 +43,7 @@ export default function AdminFees({ apiClient: propClient }) {
     try {
       const [feesRes, studentsRes] = await Promise.all([
         apiClient.get('/admin/fees'),
-        apiClient.get('/admin/students'),
+        apiClient.get('/admin/students', { params: { active: true } }),
       ]);
       setFees(feesRes.data || []);
       setStudents(studentsRes.data || []);

@@ -10,8 +10,8 @@ export function ForbiddenPage() {
   const { user } = useAuth();
 
   const handleReturn = () => {
-    const role = (user?.role || 'ADMIN').toUpperCase();
-    const destination = ROLE_DASHBOARDS[role] || '/login';
+    const role = user?.role?.toUpperCase();
+    const destination = role ? ROLE_DASHBOARDS[role] || '/dashboard' : '/';
     navigate(destination, { replace: true });
   };
 

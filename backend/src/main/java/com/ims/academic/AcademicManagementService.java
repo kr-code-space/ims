@@ -87,6 +87,9 @@ public class AcademicManagementService {
                 .orElseThrow(() -> notFound("Academic term not found"));
         Student cr = request.crStudentId() == null ? null : studentRepository.findById(request.crStudentId())
                 .orElseThrow(() -> notFound("CR student not found"));
+        if (cr != null && !cr.isActive()) {
+            throw badRequest("Archived students cannot be assigned as Class Representative");
+        }
         AcademicClass academicClass = new AcademicClass();
         academicClass.setCode(request.code().trim());
         academicClass.setName(request.name().trim());
@@ -115,6 +118,9 @@ public class AcademicManagementService {
             throw conflict("Student is already enrolled in this class");
         }
         Student student = studentRepository.findById(request.studentId()).orElseThrow(() -> notFound("Student not found"));
+        if (!student.isActive()) {
+            throw badRequest("Archived students cannot be enrolled in a class");
+        }
         AcademicClass academicClass = classRepository.findById(request.academicClassId())
                 .orElseThrow(() -> notFound("Academic class not found"));
         Enrolment enrolment = new Enrolment();
@@ -134,6 +140,9 @@ public class AcademicManagementService {
                 .orElseThrow(() -> notFound("Academic class not found"));
         Faculty faculty = request.facultyId() == null ? null : facultyRepository.findById(request.facultyId())
                 .orElseThrow(() -> notFound("Faculty not found"));
+        if (faculty != null && !faculty.isActive()) {
+            throw badRequest("Archived faculty members cannot be assigned to a subject offering");
+        }
         SubjectOffering offering = new SubjectOffering();
         offering.setSubject(subject);
         offering.setAcademicClass(academicClass);

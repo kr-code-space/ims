@@ -8,6 +8,7 @@ import {
   KeyRound,
   LogOut,
   Menu,
+  Home,
 } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { useTheme } from '../hooks/useTheme';
@@ -117,6 +118,19 @@ export function Topbar({ onToggleMobile }) {
               </div>
 
               <div className={styles.dropdownDivider} />
+
+              <button
+                type="button"
+                className={styles.dropdownItem}
+                onClick={() => {
+                  setDropdownOpen(false);
+                  navigate('/');
+                }}
+                role="menuitem"
+              >
+                <Home size={15} />
+                <span>Public Homepage</span>
+              </button>
 
               <button
                 type="button"

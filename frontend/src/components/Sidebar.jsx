@@ -85,7 +85,12 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
       aria-label="Sidebar navigation"
     >
       <div className={styles.brand}>
-        <Link to="/" className={styles.brandLink} onClick={onCloseMobile}>
+        <Link
+          to="/"
+          className={styles.brandLink}
+          onClick={onCloseMobile}
+          title="Return to Public Homepage"
+        >
           <div className={styles.brandLogo}>
             <GraduationCap size={22} />
           </div>

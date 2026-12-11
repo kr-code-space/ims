@@ -75,14 +75,13 @@ public class AttendanceManagementService {
     public List<AttendanceDtos.RosterEntry> facultyRoster(String username, Long classId, Long subjectId) {
         validateFacultyAccess(username, classId, subjectId);
         return enrolmentRepository.findByAcademicClassIdAndActiveTrue(classId).stream()
-                .map(enrolment -> {
-                    Student student = enrolment.getStudent();
-                    return new AttendanceDtos.RosterEntry(
-                            student.getId(),
-                            student.getFirstName() + " " + student.getLastName(),
-                            student.getStudentNumber()
-                    );
-                })
+                .map(Enrolment::getStudent)
+                .filter(Student::isActive)
+                .map(student -> new AttendanceDtos.RosterEntry(
+                        student.getId(),
+                        student.getFirstName() + " " + student.getLastName(),
+                        student.getStudentNumber()
+                ))
                 .toList();
     }
 
@@ -104,6 +103,7 @@ public class AttendanceManagementService {
                 .findByAcademicClassIdAndActiveTrue(request.academicClassId())
                 .stream()
                 .map(Enrolment::getStudent)
+                .filter(Student::isActive)
                 .collect(Collectors.toMap(Student::getId, student -> student));
 
         List<AttendanceRecord> records = request.entries().stream()

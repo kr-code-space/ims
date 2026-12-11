@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation, Navigate } from 'react-router-dom';
-import { GraduationCap, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
+import { useNavigate, useLocation, Navigate, Link } from 'react-router-dom';
+import { GraduationCap, ArrowRight, ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../../auth/useAuth';
 import { resolvePostLoginDestination } from '../../auth/navigation';
 import { useToast } from '../../components/useToast';
@@ -154,6 +154,23 @@ export function LoginPage() {
               Librarian
             </button>
           </div>
+        </div>
+
+        <div style={{ marginTop: '18px', textAlign: 'center' }}>
+          <Link
+            to="/"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '0.84rem',
+              color: 'var(--text-secondary)',
+              fontWeight: 500,
+            }}
+          >
+            <ArrowLeft size={14} />
+            <span>Back to Public Homepage</span>
+          </Link>
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import {
   Users,
   UserCheck,
@@ -6,8 +6,10 @@ import {
   KeyRound,
   Search,
   Pencil,
-  Power,
-  Filter,
+  Archive,
+  RotateCcw,
+  Trash2,
+  Info,
 } from 'lucide-react';
 import { useAuth } from '../../auth/useAuth';
 import { useToast } from '../../components/useToast';
@@ -15,6 +17,8 @@ import { PageHeader } from '../../components/PageHeader';
 import { StatCard } from '../../components/StatCard';
 import { Modal } from '../../components/Modal';
 import { StatusBadge } from '../../components/StatusBadge';
+import { StatusFilterTabs } from '../../components/StatusFilterTabs';
+import { RecordLifecycleModals } from '../../components/RecordLifecycleModals';
 import tableStyles from '../../styles/DataTable.module.css';
 
 const emptyStudentForm = () => ({
@@ -37,12 +41,27 @@ export default function StudentManagement({ apiClient: propClient }) {
   const [students, setStudents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ACTIVE');
   const [formOpen, setFormOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState(emptyStudentForm);
   const [refreshKey, setRefreshKey] = useState(0);
+  const formErrorRef = useRef(null);
+
+  useEffect(() => {
+    if (formError && formErrorRef.current) {
+      formErrorRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [formError]);
+
+  const [archiveTarget, setArchiveTarget] = useState(null);
+  const [restoreTarget, setRestoreTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteCheck, setDeleteCheck] = useState(null);
+  const [deleteCheckLoading, setDeleteCheckLoading] = useState(false);
+  const [lifecycleBusy, setLifecycleBusy] = useState(false);
 
   useEffect(() => {
     let isCurrent = true;
@@ -69,23 +88,29 @@ export default function StudentManagement({ apiClient: propClient }) {
     };
   }, [apiClient, refreshKey]);
 
+  const activeCount = useMemo(() => students.filter((s) => s.active).length, [students]);
+  const archivedCount = useMemo(() => students.filter((s) => !s.active).length, [students]);
+  const accountCount = useMemo(
+    () => students.filter((s) => s.active && s.accountUsername).length,
+    [students]
+  );
+
   const filteredStudents = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    if (!q) return students;
-    return students.filter((s) =>
-      [
+    return students.filter((s) => {
+      if (statusFilter === 'ACTIVE' && !s.active) return false;
+      if (statusFilter === 'ARCHIVED' && s.active) return false;
+      if (!q) return true;
+      return [
         s.studentNumber,
         s.firstName,
         s.lastName,
         s.department,
         s.className,
         s.accountUsername,
-      ].some((val) => val?.toLowerCase().includes(q))
-    );
-  }, [students, filter]);
-
-  const activeCount = useMemo(() => students.filter((s) => s.active).length, [students]);
-  const accountCount = useMemo(() => students.filter((s) => s.accountUsername).length, [students]);
+      ].some((val) => val?.toLowerCase().includes(q));
+    });
+  }, [students, filter, statusFilter]);
 
   const openCreateForm = () => {
     setEditingStudent(null);
@@ -97,15 +122,15 @@ export default function StudentManagement({ apiClient: propClient }) {
   const openEditForm = (student) => {
     setEditingStudent(student);
     setForm({
-      studentNumber: student.studentNumber,
-      firstName: student.firstName,
-      lastName: student.lastName,
-      department: student.department,
-      year: student.year,
-      className: student.className,
-      username: '',
+      studentNumber: student.studentNumber || '',
+      firstName: student.firstName || '',
+      lastName: student.lastName || '',
+      department: student.department || '',
+      year: student.year || '',
+      className: student.className || '',
+      username: student.accountUsername || '',
       password: '',
-      email: '',
+      email: student.accountEmail || '',
     });
     setFormError('');
     setFormOpen(true);
@@ -117,20 +142,11 @@ export default function StudentManagement({ apiClient: propClient }) {
     setFormError('');
   };
 
+  const hasLinkedAccount = Boolean(editingStudent?.accountUsername);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
-
-    const accountDetails = [form.username.trim(), form.password, form.email.trim()];
-    const hasAccountDetails = accountDetails.some(Boolean);
-    if (!editingStudent && hasAccountDetails && accountDetails.some((val) => !val)) {
-      setFormError('To create a student login, please enter username, password, and email.');
-      return;
-    }
-    if (!editingStudent && hasAccountDetails && (form.password.length < 12 || form.password.length > 72)) {
-      setFormError('Student temporary password must be between 12 and 72 characters.');
-      return;
-    }
 
     const studentDetails = {
       studentNumber: form.studentNumber.trim(),
@@ -141,18 +157,77 @@ export default function StudentManagement({ apiClient: propClient }) {
       className: form.className.trim(),
     };
 
+    if (
+      !studentDetails.studentNumber ||
+      !studentDetails.firstName ||
+      !studentDetails.lastName ||
+      !studentDetails.department ||
+      !studentDetails.year ||
+      !studentDetails.className
+    ) {
+      setFormError('All student profile fields are required.');
+      return;
+    }
+
+    const trimmedUsername = form.username.trim();
+    const trimmedEmail = form.email.trim();
+    const trimmedPassword = form.password.trim();
+
+    if (editingStudent && hasLinkedAccount) {
+      if (!trimmedUsername || !trimmedEmail) {
+        setFormError('Username and email address are required for an existing student login.');
+        return;
+      }
+      if (form.password && !trimmedPassword) {
+        setFormError('Password cannot be whitespace only. Leave it blank to keep the current password.');
+        return;
+      }
+      if (trimmedPassword && (trimmedPassword.length < 12 || trimmedPassword.length > 72)) {
+        setFormError('Student login passwords must be between 12 and 72 characters.');
+        return;
+      }
+    } else {
+      const accountDetails = [trimmedUsername, trimmedPassword, trimmedEmail];
+      const hasAccountDetails = accountDetails.some(Boolean);
+      if (hasAccountDetails && accountDetails.some((val) => !val)) {
+        setFormError('To create a student login, please enter username, password, and email.');
+        return;
+      }
+      if (form.password && !trimmedPassword) {
+        setFormError('Password cannot be whitespace only.');
+        return;
+      }
+      if (trimmedPassword && (trimmedPassword.length < 12 || trimmedPassword.length > 72)) {
+        setFormError('Student temporary password must be between 12 and 72 characters.');
+        return;
+      }
+    }
+
+    const loginPayload = {
+      username: trimmedUsername || null,
+      password: trimmedPassword || null,
+      email: trimmedEmail || null,
+    };
+
     setIsSaving(true);
     try {
       if (editingStudent) {
-        await apiClient.put(`/admin/students/${editingStudent.id}`, studentDetails);
+        const res = await apiClient.put(`/admin/students/${editingStudent.id}`, {
+          ...studentDetails,
+          ...loginPayload,
+        });
+        if (res?.data?.id) {
+          setStudents((prev) => prev.map((s) => (s.id === res.data.id ? res.data : s)));
+        }
         showToast('Student record updated successfully.', 'success');
       } else {
-        await apiClient.post('/admin/students', {
+        const res = await apiClient.post('/admin/students', {
           ...studentDetails,
-          username: form.username.trim() || null,
-          password: form.password || null,
-          email: form.email.trim() || null,
+          ...loginPayload,
         });
+        if (res?.data?.id) {
+          setStudents((prev) => [...prev, res.data]);
+        }
         showToast('Student record created successfully.', 'success');
       }
       closeForm();
@@ -166,27 +241,91 @@ export default function StudentManagement({ apiClient: propClient }) {
     }
   };
 
-  const handleStatusChange = async (student) => {
-    const nextActive = !student.active;
-    if (
-      !nextActive &&
-      !window.confirm(
-        `Deactivate student ${student.firstName} ${student.lastName}? Their account will be suspended while preserving records.`
-      )
-    ) {
-      return;
-    }
-
+  const handleConfirmArchive = async (student) => {
+    setLifecycleBusy(true);
     try {
-      await apiClient.put(`/admin/students/${student.id}/status`, { active: nextActive });
+      const res = await apiClient.put(`/admin/students/${student.id}/status`, {
+        active: false,
+        enableLogin: false,
+      });
+      if (res?.data?.id) {
+        setStudents((prev) => prev.map((s) => (s.id === res.data.id ? res.data : s)));
+      }
       showToast(
-        `Student ${student.firstName} ${student.lastName} has been ${nextActive ? 'activated' : 'deactivated'}.`,
+        `Student ${student.firstName} ${student.lastName} archived and portal login disabled while preserving records.`,
         'success'
       );
+      setArchiveTarget(null);
       setRefreshKey((k) => k + 1);
     } catch (err) {
-      const msg = err.response?.data?.message || 'Could not update student status.';
+      const msg = err.response?.data?.message || 'Could not archive student record.';
       showToast(msg, 'error');
+    } finally {
+      setLifecycleBusy(false);
+    }
+  };
+
+  const handleConfirmRestore = async (student, enableLogin) => {
+    setLifecycleBusy(true);
+    try {
+      const res = await apiClient.put(`/admin/students/${student.id}/status`, {
+        active: true,
+        enableLogin,
+      });
+      if (res?.data?.id) {
+        setStudents((prev) => prev.map((s) => (s.id === res.data.id ? res.data : s)));
+      }
+      showToast(
+        `Student ${student.firstName} ${student.lastName} restored${enableLogin && student.accountUsername ? ' with portal login enabled' : ''}.`,
+        'success'
+      );
+      setRestoreTarget(null);
+      setRefreshKey((k) => k + 1);
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Could not restore student record.';
+      showToast(msg, 'error');
+    } finally {
+      setLifecycleBusy(false);
+    }
+  };
+
+  const openDeleteModal = async (student) => {
+    setDeleteTarget(student);
+    setDeleteCheck(null);
+    setDeleteCheckLoading(true);
+    try {
+      const res = await apiClient.get(`/admin/students/${student.id}/deletion-check`);
+      setDeleteCheck(res.data);
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Could not verify student dependencies.';
+      showToast(msg, 'error');
+      setDeleteTarget(null);
+    } finally {
+      setDeleteCheckLoading(false);
+    }
+  };
+
+  const handleConfirmDelete = async (student) => {
+    setLifecycleBusy(true);
+    try {
+      await apiClient.delete(`/admin/students/${student.id}`);
+      setStudents((prev) => prev.filter((s) => s.id !== student.id));
+      showToast(`Student ${student.firstName} ${student.lastName} permanently deleted.`, 'success');
+      setDeleteTarget(null);
+      setDeleteCheck(null);
+      setRefreshKey((k) => k + 1);
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Could not permanently delete student record.';
+      showToast(msg, 'error');
+      try {
+        const res = await apiClient.get(`/admin/students/${student.id}/deletion-check`);
+        setDeleteCheck(res.data);
+      } catch {
+        setDeleteTarget(null);
+      }
+      setRefreshKey((k) => k + 1);
+    } finally {
+      setLifecycleBusy(false);
     }
   };
 
@@ -195,7 +334,7 @@ export default function StudentManagement({ apiClient: propClient }) {
       <PageHeader
         eyebrow="Administration"
         title="Student Management"
-        description="Maintain institutional student profiles, enrollments, and linked student login credentials."
+        description="Maintain institutional student profiles, linked portal logins, enrollments, and archived records."
       >
         <button type="button" className="btn btn-primary" onClick={openCreateForm}>
           <UserPlus size={18} />
@@ -203,27 +342,34 @@ export default function StudentManagement({ apiClient: propClient }) {
         </button>
       </PageHeader>
 
-      <div className="statGrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '18px', marginBottom: '24px' }}>
-        <StatCard
-          label="Total Students"
-          value={students.length}
-          icon={Users}
-          color="primary"
-          subtext="Enrolled in system"
-        />
+      <div className="statGrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '18px', marginBottom: '24px' }}>
         <StatCard
           label="Active Students"
           value={activeCount}
           icon={UserCheck}
           color="success"
-          subtext={`${activeCount} in good standing`}
+          subtext={`${activeCount} in active standing`}
         />
         <StatCard
-          label="Student Logins"
+          label="Archived Students"
+          value={archivedCount}
+          icon={Archive}
+          color="warning"
+          subtext="Preserved historical records"
+        />
+        <StatCard
+          label="Total Registered"
+          value={students.length}
+          icon={Users}
+          color="primary"
+          subtext="Active & archived combined"
+        />
+        <StatCard
+          label="Active Portal Logins"
           value={accountCount}
           icon={KeyRound}
           color="info"
-          subtext="Linked credentials"
+          subtext="Active linked credentials"
         />
       </div>
 
@@ -232,9 +378,27 @@ export default function StudentManagement({ apiClient: propClient }) {
           <div className={tableStyles.summary}>
             <span className={tableStyles.summaryTitle}>Student Directory</span>
             <span className={tableStyles.summaryCount}>
-              Showing {filteredStudents.length} of {students.length} student{students.length === 1 ? '' : 's'}
+              Showing {filteredStudents.length} {statusFilter === 'ALL' ? '' : statusFilter.toLowerCase() + ' '}student{filteredStudents.length === 1 ? '' : 's'}
+              {statusFilter === 'ACTIVE' && archivedCount > 0 && (
+                <>
+                  {' • '}
+                  <button
+                    type="button"
+                    onClick={() => setStatusFilter('ARCHIVED')}
+                    style={{ color: 'var(--primary)', fontWeight: 600, textDecoration: 'underline' }}
+                  >
+                    {archivedCount} archived
+                  </button>
+                </>
+              )}
             </span>
           </div>
+
+          <StatusFilterTabs
+            value={statusFilter}
+            onChange={setStatusFilter}
+            counts={{ active: activeCount, archived: archivedCount, all: students.length }}
+          />
 
           <div className={tableStyles.searchWrapper}>
             <Search size={16} className={tableStyles.searchIcon} />
@@ -275,13 +439,19 @@ export default function StudentManagement({ apiClient: propClient }) {
                   <td colSpan={6}>
                     <div className={tableStyles.emptyState}>
                       <Users size={36} />
-                      <span>{students.length ? 'No student records match your filter query.' : 'No students registered yet. Click "Add Student" above.'}</span>
+                      <span>
+                        {statusFilter === 'ARCHIVED'
+                          ? 'No archived student records.'
+                          : students.length
+                            ? 'No student records match your current filters.'
+                            : 'No students registered yet. Click "Add Student" above.'}
+                      </span>
                     </div>
                   </td>
                 </tr>
               ) : (
                 filteredStudents.map((student) => (
-                  <tr key={student.id}>
+                  <tr key={student.id} style={!student.active ? { opacity: 0.82 } : undefined}>
                     <td>
                       <span className={tableStyles.cellPrimary}>
                         {student.firstName} {student.lastName}
@@ -296,17 +466,22 @@ export default function StudentManagement({ apiClient: propClient }) {
                       <span className={tableStyles.cellSecondary}>{student.className}</span>
                     </td>
                     <td>
-                      {student.accountUsername ? (
-                        <span className="badge badge-primary">{student.accountUsername}</span>
-                      ) : (
-                        <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>No Account</span>
-                      )}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        {student.accountUsername ? (
+                          <span className="badge badge-primary">{student.accountUsername}</span>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>No Account</span>
+                        )}
+                        {student.accountUsername && !student.accountEnabled && (
+                          <span className="badge badge-danger">Login Disabled</span>
+                        )}
+                      </div>
                     </td>
                     <td>
-                      <StatusBadge status={student.active ? 'ACTIVE' : 'INACTIVE'} />
+                      <StatusBadge status={student.active ? 'ACTIVE' : 'ARCHIVED'} />
                     </td>
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
                         <button
                           type="button"
                           className="btn btn-secondary"
@@ -317,16 +492,41 @@ export default function StudentManagement({ apiClient: propClient }) {
                           <Pencil size={14} />
                           <span>Edit</span>
                         </button>
-                        <button
-                          type="button"
-                          className={`btn ${student.active ? 'btn-secondary' : 'btn-primary'}`}
-                          style={{ padding: '6px 10px', fontSize: '0.82rem' }}
-                          onClick={() => handleStatusChange(student)}
-                          title={student.active ? 'Deactivate student' : 'Activate student'}
-                        >
-                          <Power size={14} />
-                          <span>{student.active ? 'Deactivate' : 'Activate'}</span>
-                        </button>
+                        {student.active ? (
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            style={{ padding: '6px 10px', fontSize: '0.82rem' }}
+                            onClick={() => setArchiveTarget(student)}
+                            title="Deactivate and archive student"
+                          >
+                            <Archive size={14} />
+                            <span>Archive</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ padding: '6px 10px', fontSize: '0.82rem' }}
+                            onClick={() => setRestoreTarget(student)}
+                            title="Reactivate and restore student"
+                          >
+                            <RotateCcw size={14} />
+                            <span>Restore</span>
+                          </button>
+                        )}
+                        {student.canDelete && (
+                          <button
+                            type="button"
+                            className="btn btn-danger"
+                            style={{ padding: '6px 10px', fontSize: '0.82rem' }}
+                            onClick={() => openDeleteModal(student)}
+                            title="Permanently delete unused student record"
+                          >
+                            <Trash2 size={14} />
+                            <span>Delete</span>
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -346,6 +546,7 @@ export default function StudentManagement({ apiClient: propClient }) {
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           {formError && (
             <div
+              ref={formErrorRef}
               style={{
                 backgroundColor: 'var(--danger-bg)',
                 color: 'var(--danger)',
@@ -356,6 +557,25 @@ export default function StudentManagement({ apiClient: propClient }) {
               }}
             >
               {formError}
+            </div>
+          )}
+
+          {editingStudent && !editingStudent.active && (
+            <div
+              style={{
+                backgroundColor: 'var(--warning-bg)',
+                border: '1px solid var(--warning)',
+                borderRadius: 'var(--radius-md)',
+                padding: '10px 14px',
+                fontSize: '0.84rem',
+                color: 'var(--text-primary)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <Archive size={16} style={{ color: 'var(--warning)', flexShrink: 0 }} />
+              <span>This student record is currently archived. Saving changes preserves its archived status and linked history.</span>
             </div>
           )}
 
@@ -427,62 +647,98 @@ export default function StudentManagement({ apiClient: propClient }) {
             </div>
           </div>
 
-          {!editingStudent && (
+          <div
+            style={{
+              borderTop: '1px solid var(--border-color)',
+              paddingTop: '16px',
+              marginTop: '6px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}
+          >
+            <div>
+              <h4 style={{ margin: 0, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+                Student Login Account (Optional)
+              </h4>
+              <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                {editingStudent && hasLinkedAccount
+                  ? 'Update linked student portal login credentials or password.'
+                  : 'Provide credentials to automatically create a student portal account.'}
+              </p>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                  Username{editingStudent && hasLinkedAccount ? ' *' : ''}
+                </label>
+                <input
+                  type="text"
+                  value={form.username}
+                  onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))}
+                  placeholder="e.g. student_john"
+                  autoComplete="off"
+                  required={Boolean(editingStudent && hasLinkedAccount)}
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                  Email Address{editingStudent && hasLinkedAccount ? ' *' : ''}
+                </label>
+                <input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+                  placeholder="student@college.edu"
+                  autoComplete="email"
+                  required={Boolean(editingStudent && hasLinkedAccount)}
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', gridColumn: 'span 2' }}>
+                <label style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                  {editingStudent && hasLinkedAccount
+                    ? 'New Password (Optional, leave blank to keep current — 12–72 chars)'
+                    : 'Temporary Password (12–72 chars)'}
+                </label>
+                <input
+                  type="password"
+                  value={form.password}
+                  onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
+                  placeholder={
+                    editingStudent && hasLinkedAccount
+                      ? 'Leave blank to keep current password'
+                      : '••••••••••••'
+                  }
+                  autoComplete="new-password"
+                  minLength={12}
+                  maxLength={72}
+                />
+              </div>
+            </div>
+          </div>
+
+          {editingStudent && editingStudent.deletionBlockers?.length > 0 && (
             <div
               style={{
-                borderTop: '1px solid var(--border-color)',
-                paddingTop: '16px',
-                marginTop: '6px',
+                backgroundColor: 'var(--bg-hover)',
+                border: '1px solid var(--border-color)',
+                borderRadius: 'var(--radius-md)',
+                padding: '10px 14px',
+                fontSize: '0.82rem',
+                color: 'var(--text-secondary)',
                 display: 'flex',
-                flexDirection: 'column',
-                gap: '12px',
+                alignItems: 'flex-start',
+                gap: '8px',
               }}
             >
-              <div>
-                <h4 style={{ margin: 0, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-                  Student Login Account (Optional)
-                </h4>
-                <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  Provide credentials to automatically create a student portal account.
-                </p>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <label style={{ fontSize: '0.86rem', fontWeight: 600 }}>Username</label>
-                  <input
-                    type="text"
-                    value={form.username}
-                    onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))}
-                    placeholder="e.g. student_john"
-                    autoComplete="off"
-                  />
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <label style={{ fontSize: '0.86rem', fontWeight: 600 }}>Email Address</label>
-                  <input
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-                    placeholder="student@college.edu"
-                    autoComplete="email"
-                  />
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', gridColumn: 'span 2' }}>
-                  <label style={{ fontSize: '0.86rem', fontWeight: 600 }}>Temporary Password (12–72 chars)</label>
-                  <input
-                    type="password"
-                    value={form.password}
-                    onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
-                    placeholder="••••••••••••"
-                    autoComplete="new-password"
-                    minLength={12}
-                    maxLength={72}
-                  />
-                </div>
-              </div>
+              <Info size={15} style={{ marginTop: '2px', flexShrink: 0, color: 'var(--info)' }} />
+              <span>
+                <strong>Linked records preserved:</strong> {editingStudent.deletionBlockers.join(', ')}.
+                Permanent deletion is disabled; use Edit or Archive instead.
+              </span>
             </div>
           )}
 
@@ -496,6 +752,29 @@ export default function StudentManagement({ apiClient: propClient }) {
           </div>
         </form>
       </Modal>
+
+      <RecordLifecycleModals
+        entityLabel="Student"
+        identifierLabel="Roll / Student ID"
+        getIdentifier={(s) => s.studentNumber}
+        archiveTarget={archiveTarget}
+        restoreTarget={restoreTarget}
+        deleteTarget={deleteTarget}
+        deleteCheck={deleteCheck}
+        deleteCheckLoading={deleteCheckLoading}
+        isBusy={lifecycleBusy}
+        onCloseArchive={() => setArchiveTarget(null)}
+        onConfirmArchive={handleConfirmArchive}
+        onCloseRestore={() => setRestoreTarget(null)}
+        onConfirmRestore={handleConfirmRestore}
+        onCloseDelete={() => {
+          setDeleteTarget(null);
+          setDeleteCheck(null);
+        }}
+        onConfirmDelete={handleConfirmDelete}
+        onSwitchToEdit={openEditForm}
+        onSwitchToArchive={(s) => setArchiveTarget(s)}
+      />
     </div>
   );
 }

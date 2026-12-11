@@ -88,7 +88,7 @@ export function DashboardPage() {
           setMetrics((prev) => ({
             ...prev,
             studentsCount: studentsData.length,
-            facultyCount: facultyData.length,
+            facultyCount: facultyData.filter((f) => f.active).length,
             usersCount: usersData.length,
             departmentsCount: academicData?.departments?.length || 0,
             academicClasses: academicData?.classes?.length || 0,
@@ -183,8 +183,8 @@ export function DashboardPage() {
           title: 'Administrative Control Center',
           subtitle: 'Institutional records, academic structure, student accounts, and operational oversight.',
           kpis: [
-            { label: 'Active Students', value: loading ? '...' : metrics.studentsCount, icon: Users, bg: 'var(--primary-light)', color: 'var(--primary)' },
-            { label: 'Faculty Members', value: loading ? '...' : metrics.facultyCount, icon: GraduationCap, bg: 'var(--info-bg)', color: 'var(--info)' },
+            { label: 'Active Students', value: loading ? '...' : adminData.activeStudents, icon: Users, bg: 'var(--primary-light)', color: 'var(--primary)' },
+            { label: 'Active Faculty', value: loading ? '...' : metrics.facultyCount, icon: GraduationCap, bg: 'var(--info-bg)', color: 'var(--info)' },
             { label: 'Academic Classes', value: loading ? '...' : metrics.academicClasses, icon: BookOpenCheck, bg: 'var(--success-bg)', color: 'var(--success)' },
             { label: 'System Accounts', value: loading ? '...' : metrics.usersCount, icon: UserCog, bg: 'var(--warning-bg)', color: 'var(--warning)' },
           ],

@@ -23,6 +23,9 @@ public class FeeManagementService {
     public FeeDtos.Response create(FeeDtos.CreateRequest request) {
         var student = studentRepository.findById(request.studentId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found"));
+        if (!student.isActive()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot create fee invoice for an archived student");
+        }
         if (request.amount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fee amount must be positive");
         }

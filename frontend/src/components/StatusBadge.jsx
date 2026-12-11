@@ -9,7 +9,7 @@ export function StatusBadge({ status, label }) {
     badgeClass = 'badge-success';
   } else if (['PENDING', 'PARTIAL', 'MAINTENANCE', 'SUBMITTED', 'WARNING', 'LEAVE'].includes(norm)) {
     badgeClass = 'badge-warning';
-  } else if (['INACTIVE', 'OVERDUE', 'ABSENT', 'DISABLED', 'REJECTED', 'LOST', 'DAMAGED', 'OUT_OF_SERVICE'].includes(norm)) {
+  } else if (['INACTIVE', 'ARCHIVED', 'OVERDUE', 'ABSENT', 'DISABLED', 'REJECTED', 'LOST', 'DAMAGED', 'OUT_OF_SERVICE'].includes(norm)) {
     badgeClass = 'badge-danger';
   } else if (['IN_USE', 'ISSUED', 'CORE', 'ELECTIVE'].includes(norm)) {
     badgeClass = 'badge-primary';

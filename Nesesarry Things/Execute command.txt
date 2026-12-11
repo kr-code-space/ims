@@ -1,0 +1,13 @@
+Try this first — fastest fix
+Instead of changing any files, load your existing .env into the current PowerShell terminal session and start Spring Boot.
+
+In the IMS root terminal (C:\Users\3prit\Desktop\ims), paste this:
+
+Get-Content .env | Where-Object { $_ -match '^\s*[^#].*=' } | ForEach-Object { $p = $_ -split '=', 2; [Environment]::SetEnvironmentVariable($p[0].Trim(), $p[1].Trim(), 'Process') }; mvn spring-boot:run
+
+
+This command reads your existing .env, sets the variables temporarily for that terminal session without printing their values, and starts Maven.
+If it works
+Wait for:
+Started ImsApplication
+Tomcat started on port 8080
