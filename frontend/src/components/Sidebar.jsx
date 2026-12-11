@@ -16,6 +16,7 @@ import {
   LibraryBig,
   ChevronLeft,
   ChevronRight,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import styles from '../styles/Sidebar.module.css';
@@ -39,6 +40,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           { label: 'Staff & Facilities', path: '/admin/operations', icon: Building2 },
           { section: 'System Administration' },
           { label: 'User Accounts', path: '/admin/users', icon: UserCog },
+          { label: 'Your Assistant', path: '/admin/assistant', icon: Sparkles },
         ];
 
       case 'FACULTY':

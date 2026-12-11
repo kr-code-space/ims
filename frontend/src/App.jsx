@@ -21,6 +21,7 @@ import AcademicManagement from './features/admin/AcademicManagement';
 import UserManagement from './features/admin/UserManagement';
 import AdminFees from './features/admin/AdminFees';
 import AdminOperations from './features/admin/AdminOperations';
+import AdminAssistant from './features/admin/AdminAssistant';
 
 // Faculty Features
 import FacultyAttendance from './features/faculty/FacultyAttendance';
@@ -115,6 +116,14 @@ export default function App() {
                 element={
                   <RoleRoute allowedRoles={['ADMIN']}>
                     <UserManagement />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/assistant"
+                element={
+                  <RoleRoute allowedRoles={['ADMIN']}>
+                    <AdminAssistant />
                   </RoleRoute>
                 }
               />
